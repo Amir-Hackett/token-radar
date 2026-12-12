@@ -7,7 +7,12 @@
 //                      log ratios (trimmed to the 5th..95th percentile), by category, shrunk toward the
 //                      category's sector and the sector toward the whole market when comparables are few
 //   growthFactor       1 + (change_7d - the market's median change_7d) / 100, held to 0.70 .. 1.60
-//   trackRecordFactor  0.70 + 0.30 x min(days listed with no token, 730) / 730
+//   trackRecordFactor  0.70 + 0.30 x min(days listed with no token recorded, 730) / 730
+//   range              the estimate x the sector's quartile spread around its median, shrunk the same way
+//
+// The board: every protocol that records no token (no market cap, ticker or id) and is not a product of a
+// traded token by the watchlist's own rules, at any TVL. The watchlist is always on it; the rest are early.
+// farmPlan builds each plan from the sector (what the protocol is) and the chain (what it costs to act there).
 //
 // No protocol is named anywhere in this file: every row is scored by the same functions of its figures.
 (function (root, factory) {

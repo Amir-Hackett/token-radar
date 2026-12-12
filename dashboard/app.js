@@ -3,6 +3,8 @@
 //   board       the ranked pre-token board with sector, chain and list filters, sortable columns
 //   #p=<slug>   one protocol's detail: the implied value worked step by step, comparables, the farm plan
 //   #tab=live   the token-bearing comparables the multiples come from; #tab=aside, what was set aside
+// The numbers come from model.js, the same file main.ts runs for board.json: buildRadar, comparableMultiples,
+// growthFactor, trackRecordFactor, valueOf, farmPlan and sectorPlaybook. This file only lays them out.
 (function () {
   'use strict';
   const M = window.RadarModel;
@@ -163,7 +165,7 @@
       h('td', { class: 'num plan' }, fmtUsd(r.plan.total_usd), h('span', { class: 'sub', text: r.plan.hold + ' days' }))));
     return h('div', { class: 'panel table-wrap' }, h('table', { class: 'board' },
       h('thead', null, h('tr', null, th('rank', '#', 'num'), th('name', 'Protocol · sector colour'), th('tvl', 'TVL', 'num'), th('growth', '7d vs mkt', 'num'),
-        th('age', 'No token for', 'num'), th('multiple', 'Multiple', 'num'), th('implied', 'Implied value'), th('per1k', 'Per $1k*', 'num'), th('cost', 'Plan cost', 'num'))),
+        th('age', 'Listed for', 'num'), th('multiple', 'Multiple', 'num'), th('implied', 'Implied value'), th('per1k', 'Per $1k*', 'num'), th('cost', 'Plan cost', 'num'))),
       h('tbody', null, body.length ? body : h('tr', null, h('td', { colspan: '9', class: 'empty', text: 'No protocol matches these filters.' })))),
       h('p', { class: 'foot' }, '* Per $1k: what $1,000 of deposits would earn if ' + R.model.user_share * 100 + '% of a token at its implied value went to depositors pro rata to TVL. An illustration of the model, not a forecast. Select a row for its working and farm plan.'));
   }
@@ -223,7 +225,7 @@
     const base = r.tvl_usd * r.multiple * r.growth_factor * r.track_factor;
     const lines = [
       ['Growth in line with the market', base / r.growth_factor],
-      ['Two full years with no token', base / r.track_factor * M.trackRecordFactor(R.model.track_days)],
+      ['Two full years listed, no token recorded',base / r.track_factor * M.trackRecordFactor(R.model.track_days)],
       [cat.n ? 'Category median alone, no shrinkage' : null, cat.n ? base / r.multiple * cat.own_multiple : 0],
       ['Sector multiple, ' + fmtX(sec.multiple), base / r.multiple * sec.multiple],
       ['Whole-market multiple, ' + fmtX(R.multiples.market), base / r.multiple * R.multiples.market],
