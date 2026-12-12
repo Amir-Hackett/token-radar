@@ -77,7 +77,8 @@ const board = radar.rows.map((r: any) => ({
   token_status: 'records no token', on_watchlist: r.watchlist, category: r.category, sector: r.sector, chains: r.chains,
   tvl_usd: r.tvl_usd, change_7d: r.change_7d, listed_at: r.listed_at, stage: r.stage,
   model: { version: radar.model.version, multiple: r4(r.multiple), comparables_in_category: r.multiple_n, growth_vs_market_pct: r4(r.growth_rel), growth_factor: r4(r.growth_factor), days_with_no_token: r.age_used, track_record_factor: r4(r.track_factor) },
-  farm_plan: { chain: r.plan.chain, capital_usd: r.plan.capital, hold_days: r.plan.hold, cost_usd: Math.round(r.plan.total_usd * 100) / 100, idle_capital_cost_usd: Math.round(r.plan.idle_usd * 100) / 100, hands_on_minutes: r.plan.total_min },
+  implied_range_usd: r.range_usd,
+  farm_plan: { chain: r.plan.chain, main_risk: r.plan.risk, capital_usd: r.plan.capital, hold_days: r.plan.hold, cost_usd: Math.round(r.plan.total_usd * 100) / 100, idle_capital_cost_usd: Math.round(r.plan.idle_usd * 100) / 100, hands_on_minutes: r.plan.total_min },
   farm_steps: r.plan.steps.map(model.stepText),
 }));
 

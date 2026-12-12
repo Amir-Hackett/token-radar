@@ -82,29 +82,30 @@ input:focus, select:focus, button:focus-visible, tr:focus-visible { outline: 2px
 .tag { font-size: 11px; border: 1px solid currentColor; border-radius: 999px; padding: 1px var(--s2); white-space: nowrap; opacity: .95; }
 
 /* layout */
-.grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--s4); align-items: start; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 284px; gap: var(--s4); align-items: start; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s4); }
 .table-wrap { padding: 0; overflow-x: auto; }
 
 /* the board */
 table { border-collapse: collapse; width: 100%; }
-.board th { position: sticky; top: 0; background: var(--panel-2); text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: var(--s2) var(--s3); border-bottom: 1px solid var(--line); }
+.board th { position: sticky; top: 0; background: var(--panel-2); text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: var(--s2); border-bottom: 1px solid var(--line); white-space: nowrap; }
 .board th.num { text-align: right; }
 .board th button { background: none; border: 0; padding: 0; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
 .board th[aria-sort] { color: var(--amber); }
-.board td { padding: 6px var(--s3); border-bottom: 1px solid var(--line); vertical-align: middle; }
+.board td { padding: 6px var(--s2); border-bottom: 1px solid var(--line); vertical-align: middle; }
 .board tbody tr { cursor: pointer; }
 .board tbody tr.static { cursor: default; }
 .board tbody tr:hover { background: var(--panel-2); }
 .rank { color: var(--faint); width: 36px; }
 .proto b { font-weight: 600; }
-.proto .sub { display: block; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proto .dot { display: inline-block; margin-right: var(--s2); vertical-align: 1px; }
+.proto .sub { display: block; max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .badge { font: 10px var(--mono); text-transform: uppercase; letter-spacing: .05em; margin-left: var(--s2); padding: 1px 5px; border-radius: 4px; vertical-align: 1px; }
 .badge.wl { color: var(--amber); background: rgba(243,178,60,.12); }
 .badge.early { color: var(--pos); background: rgba(79,209,161,.12); }
 .stage { display: block; font-size: 10px; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; }
 .st-fresh { color: var(--pos); }
-.implied { display: flex; align-items: center; gap: var(--s2); min-width: 170px; }
+.implied { display: flex; align-items: center; gap: var(--s2); min-width: 150px; }
 .bar { flex: 1; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
 .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--amber-dim), var(--amber)); }
 .implied b { width: 70px; color: var(--amber); }
@@ -139,6 +140,15 @@ table { border-collapse: collapse; width: 100%; }
 .wresult { display: grid; grid-template-columns: 120px 1fr; gap: var(--s1) var(--s3); align-items: baseline; padding: var(--s3) 0 0; }
 .wresult b { font-size: 28px; color: var(--amber); text-align: left; }
 .wresult .sub { grid-column: 2; }
+.range { margin: var(--s3) 0 var(--s2); }
+.range-track { position: relative; height: 10px; background: var(--line); border-radius: 5px; }
+.range-band { position: absolute; top: 0; bottom: 0; background: var(--amber-dim); border-radius: 5px; }
+.range-pin { position: absolute; top: -4px; width: 3px; height: 18px; margin-left: -1px; background: var(--amber); border-radius: 2px; }
+.range-labels { display: flex; justify-content: space-between; gap: var(--s3); font: 11px var(--mono); color: var(--muted); margin-top: var(--s2); }
+.risk { margin: var(--s3) 0 0; padding: var(--s2) var(--s3); border-left: 3px solid var(--neg); background: rgba(255,122,107,.07); font-size: 13px; }
+.risk b { color: var(--neg); }
+.sens table td { padding: 5px var(--s2) 5px 0; border-bottom: 1px dashed var(--line); font-size: 12px; }
+.sens table td:first-child { color: var(--muted); }
 .comps table td { padding: 5px var(--s2) 5px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
 .plan-sum { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--s2); margin-bottom: var(--s3); }
 .plan-sum div { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: var(--s2) var(--s3); display: grid; }

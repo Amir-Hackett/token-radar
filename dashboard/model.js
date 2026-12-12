@@ -39,15 +39,15 @@
 
   /** Sectors: a category's family, by the words in its name. Comparables pool within a sector. */
   const SECTORS = [
-    { key: 'lending', label: 'Lending & CDP', test: /lend|cdp|collateral/i },
-    { key: 'perps', label: 'Perps & markets', test: /deriv|perp|option|synthetic|prediction|interest rate/i },
-    { key: 'dex', label: 'DEX & liquidity', test: /dex|liquidity|amm|launchpad|otc|nft/i },
-    { key: 'vault', label: 'Vaults & yield', test: /yield|curator|allocator|farm|basis|index/i },
-    { key: 'staking', label: 'Staking & BTC', test: /stak|btc/i },
-    { key: 'bridge', label: 'Bridges & chains', test: /bridge|chain/i },
-    { key: 'stable', label: 'Stables & RWA', test: /stable|rwa|reserve|payment|card|cedefi|dual-token/i },
+    { key: 'lending', label: 'Lending & CDP', test: /lend|cdp|collateral/i, risk: 'liquidation if the collateral falls against the debt; the 25% borrow (40% mint on a CDP) leaves a wide margin' },
+    { key: 'perps', label: 'Perps & markets', test: /deriv|perp|option|synthetic|prediction|interest rate/i, risk: 'trading losses and liquidation; the stop and the 2x cap bound a bad week to about 20% of margin' },
+    { key: 'dex', label: 'DEX & liquidity', test: /dex|liquidity|amm|launchpad|otc|nft/i, risk: 'impermanent loss when the pair moves apart; a stable pair keeps it near zero' },
+    { key: 'vault', label: 'Vaults & yield', test: /yield|curator|allocator|farm|basis|index/i, risk: 'the strategy behind the vault and its withdrawal queue; read both before depositing' },
+    { key: 'staking', label: 'Staking & BTC', test: /stak|btc/i, risk: 'slashing and the unbonding wait, during which the price can move' },
+    { key: 'bridge', label: 'Bridges & chains', test: /bridge|chain/i, risk: 'bridge contract risk while funds are in flight; never leave more than the plan in transit' },
+    { key: 'stable', label: 'Stables & RWA', test: /stable|rwa|reserve|payment|card|cedefi|dual-token/i, risk: 'a depeg or a redemption gate; issuers of real-world assets can freeze addresses' },
   ];
-  const OTHER_SECTOR = { key: 'other', label: 'Other', test: null };
+  const OTHER_SECTOR = { key: 'other', label: 'Other', test: null, risk: 'smart-contract risk of a young product; size the position to what you can lose' };
 
   function sectorOf(category) {
     const c = category || '';
@@ -100,11 +100,16 @@
       log: clamp(Math.log(p.mcap_usd / p.tvl_usd), lo, hi),
     }));
     const marketLog = rows.length > 0 ? median(rows.map((r) => r.log)) : Math.log(0.2);
+    const allLogs = rows.map((r) => r.log).sort((a, b) => a - b);
     const sectors = {};
     for (const s of SECTORS.concat([OTHER_SECTOR])) {
-      const own = rows.filter((r) => r.sector === s.key).map((r) => r.log);
+      const own = rows.filter((r) => r.sector === s.key).map((r) => r.log).sort((a, b) => a - b);
       const raw = own.length > 0 ? median(own) : marketLog;
-      sectors[s.key] = { key: s.key, label: s.label, n: own.length, log: (own.length * raw + k * marketLog) / (own.length + k) };
+      // The spread: how far the sector's quartiles sit from its median, shrunk toward the market's spread with
+      // the same weight as the multiple, so a sector of 2 comparables does not claim a narrow range.
+      const w = own.length / (own.length + k);
+      const gap = (q) => (allLogs.length ? (own.length ? w * (quantile(own, q) - raw) : 0) + (1 - w) * (quantile(allLogs, q) - marketLog) : 0);
+      sectors[s.key] = { key: s.key, label: s.label, n: own.length, log: w * raw + (1 - w) * marketLog, spread_low: Math.exp(gap(0.25)), spread_high: Math.exp(gap(0.75)) };
       sectors[s.key].multiple = Math.exp(sectors[s.key].log);
     }
     const categories = {};
@@ -183,12 +188,20 @@
     const weeks = Math.ceil(x.hold / 7);
     const S = (doText, usd, costNote, min, days) => ({ do: doText, usd, cost: costNote, min, days: days || 0 });
     switch (sector) {
-      case 'lending': return [
+      case 'lending': return /cdp/i.test(x.category) ? [
+        S('Deposit ' + money(x.capital) + ' of a collateral ' + x.name + ' accepts on ' + x.chain + ' (ETH or a major stablecoin) into a vault or trove.', g, money(g) + ' gas', 10),
+        S('Mint its stablecoin at no more than 40% of the borrowing limit and hold it in its savings or stability module if it has one.', g + x.capital * 0.4 * 0.05 * x.hold / 365, money(g) + ' gas plus about ' + money(x.capital * 0.4 * 0.05 * x.hold / 365) + ' stability fee at 5% over the hold', 10),
+        S('Each week check the collateral ratio and top it up or repay a slice if it falls toward the minimum.', g * weeks, money(g) + ' gas a week, ' + weeks + ' weeks', 5 * weeks, x.hold),
+      ] : [
         S('Supply ' + money(x.capital) + ' of USDC to ' + x.name + ' on ' + x.chain + ' as collateral.', g, money(g) + ' gas', 10),
         S('Borrow a different asset worth 25% of the deposit and keep the health factor above 2, so the wallet shows both sides of the market.', g + x.capital * 0.25 * 0.06 * x.hold / 365, money(g) + ' gas plus about ' + money(x.capital * 0.25 * 0.06 * x.hold / 365) + ' interest at 6% over the hold', 10),
         S('Each week repay a slice and draw it again, and check the health factor.', 2 * g * weeks, money(2 * g) + ' gas a week, ' + weeks + ' weeks', 5 * weeks, x.hold),
       ];
-      case 'perps': return [
+      case 'perps': return /prediction/i.test(x.category) ? [
+        S('Deposit ' + money(x.capital) + ' of USDC to ' + x.name + ' on ' + x.chain + '.', g, money(g) + ' gas', 10),
+        S('Each week take 2 or 3 small positions of ' + money(x.capital / 10) + ' on markets that resolve within the hold, spread over different topics.', weeks * 3 * (x.capital / 10) * 0.02 + weeks * 3 * g, 'about 2% spread on each entry, ' + money(3 * (x.capital / 10) * 0.02) + ' a week, ' + weeks + ' weeks', 10 * weeks, x.hold),
+        S('Redeem each resolved position and recycle it, so the wallet shows a full trade cycle, not one bet.', g * weeks, money(g) + ' gas a redemption', 5 * weeks, x.hold),
+      ] : [
         S('Deposit ' + money(x.capital) + ' of USDC as margin on ' + x.name + ' (' + x.chain + ').', g, money(g) + ' gas', 10),
         S('Each week open and close one 2x position on a major market, about ' + money(x.capital * 2) + ' notional, with a stop 10% from entry.', x.capital * 2 * 0.0011 * weeks + 2 * g * weeks, 'about ' + money(x.capital * 2 * 0.0011) + ' in fees a round trip (0.055% a side), ' + weeks + ' weeks', 10 * weeks, x.hold),
         S('Keep the idle margin in ' + x.name + "'s liquidity or vault product if it lists one, so the balance counts between trades.", g, money(g) + ' gas; the vault carries the venue\'s trading risk', 10),
@@ -238,7 +251,7 @@
     const cost = chainCost(chain);
     const capital = cost.min;
     const hold = holdDays(stage);
-    const x = { name: p.name, chain, chains: p.chains || [], cost, capital, hold };
+    const x = { name: p.name, category: p.category || '', chain, chains: p.chains || [], cost, capital, hold };
     const g = cost.gas;
     const reserve = Math.max(2, Math.ceil(g * 12));
     const steps = [{
@@ -252,7 +265,7 @@
     const idle = capital * MODEL.idle_apr * hold / 365;
     const usd = steps.reduce((n, s) => n + s.usd, 0);
     const min = steps.reduce((n, s) => n + s.min, 0);
-    return { chain, chain_note: cost.note, capital, hold, steps, total_usd: usd, idle_usd: idle, total_min: min };
+    return { chain, chain_note: cost.note, capital, hold, steps, total_usd: usd, idle_usd: idle, total_min: min, risk: sector.risk };
   }
 
   /** stepText: a step as board.json carries it, its cost and time spelled out, within 20 to 600 characters. */
@@ -272,7 +285,10 @@
     const growth = growthFactor(p.change_7d, ctx.market_change);
     const track = trackRecordFactor(days);
     const implied = Math.max(1, Math.round(p.tvl_usd * cat.multiple * growth.factor * track));
-    return { sector, cat, listed, days, growth, track, implied };
+    // The range: the estimate moved by the sector's quartile spread, so a reader sees how wide the claim is.
+    const sec = ctx.multiples.sectors[sector.key];
+    const range = [Math.max(1, Math.round(implied * sec.spread_low)), Math.round(implied * sec.spread_high)];
+    return { sector, cat, listed, days, growth, track, implied, range };
   }
 
   /** buildRadar: every pre-token candidate valued, ranked and planned; the watchlist is always on the board. */
@@ -294,7 +310,7 @@
         tvl_usd: p.tvl_usd, change_7d: p.change_7d, listed_at: p.listed_at, age_days: v.listed, age_used: v.days, stage,
         multiple: v.cat.multiple, multiple_n: v.cat.n, sector_n: multiples.sectors[v.sector.key].n,
         growth_rel: v.growth.rel, growth_factor: v.growth.factor, track_factor: v.track,
-        implied_value_usd: v.implied,
+        implied_value_usd: v.implied, range_usd: v.range,
         drop_per_1k: v.implied * MODEL.user_share * 1000 / p.tvl_usd,
         plan,
       };

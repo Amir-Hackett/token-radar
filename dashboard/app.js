@@ -79,7 +79,7 @@
   }
 
   const SORTS = {
-    rank: (r) => r.rank, name: (r) => r.name.toLowerCase(), tvl: (r) => -r.tvl_usd, growth: (r) => -r.growth_rel,
+    rank: (r) => r.rank, implied: (r) => r.rank, name: (r) => r.name.toLowerCase(), tvl: (r) => -r.tvl_usd, growth: (r) => -r.growth_rel,
     age: (r) => r.age_used, multiple: (r) => -r.multiple, per1k: (r) => -r.drop_per_1k, cost: (r) => r.plan.total_usd,
   };
   /** sortRows: by the chosen column; ties fall back to rank, so the order is always the same. */
@@ -152,20 +152,19 @@
       h('button', { onclick: () => writeHash(S.sort === key ? { dir: -S.dir } : { sort: key, dir: 1 }) }, label, S.sort === key ? (S.dir > 0 ? ' ↓' : ' ↑') : ''));
     const body = rows.map((r) => h('tr', { tabindex: '0', onclick: () => writeHash({ p: r.slug }), onkeydown: (e) => { if (e.key === 'Enter') writeHash({ p: r.slug }); } },
       h('td', { class: 'num rank', text: r.rank }),
-      h('td', { class: 'proto' }, h('b', { text: r.name }), r.watchlist ? h('span', { class: 'badge wl', text: 'watchlist' }) : h('span', { class: 'badge early', text: 'early' }),
+      h('td', { class: 'proto' }, h('span', { class: 'dot s-' + r.sector, title: SECTOR[r.sector].label }), h('b', { text: r.name }), r.watchlist ? h('span', { class: 'badge wl', text: 'watchlist' }) : h('span', { class: 'badge early', text: 'early' }),
         h('span', { class: 'sub', text: (r.category || 'Uncategorised') + ' · ' + (r.chains.slice(0, 3).join(', ') || 'no chain') + (r.chains.length > 3 ? ' +' + (r.chains.length - 3) : '') })),
-      h('td', null, sectorTag(r.sector)),
       h('td', { class: 'num', text: fmtUsd(r.tvl_usd) }),
-      h('td', { class: 'num ' + (r.growth_rel >= 0 ? 'pos' : 'neg'), title: '7-day change ' + fmtPct(r.change_7d) + ' against the market\'s ' + fmtPct(R.market_change), text: fmtPct(r.growth_rel) }),
+      h('td', { class: 'num ' + (r.change_7d === null ? 'sub' : r.growth_rel >= 0 ? 'pos' : 'neg'), title: '7-day change ' + fmtPct(r.change_7d) + ' against the market\'s ' + fmtPct(R.market_change), text: r.change_7d === null ? 'n/a' : fmtPct(r.growth_rel) }),
       h('td', { class: 'num' }, fmtDays(r.age_used), h('span', { class: 'stage st-' + r.stage.toLowerCase(), text: r.stage })),
       h('td', { class: 'num', text: fmtX(r.multiple) }),
       h('td', { class: 'implied' }, h('span', { class: 'bar' }, h('i', { style: 'width:' + Math.max(2, Math.sqrt(r.implied_value_usd / max) * 100).toFixed(1) + '%' })), h('b', { class: 'num', text: fmtUsd(r.implied_value_usd) })),
       h('td', { class: 'num', text: fmtUsd(r.drop_per_1k) }),
-      h('td', { class: 'num plan' }, fmtUsd(r.plan.total_usd), h('span', { class: 'sub', text: r.plan.hold + ' d on ' + r.plan.chain }))));
+      h('td', { class: 'num plan' }, fmtUsd(r.plan.total_usd), h('span', { class: 'sub', text: r.plan.hold + ' days' }))));
     return h('div', { class: 'panel table-wrap' }, h('table', { class: 'board' },
-      h('thead', null, h('tr', null, th('rank', '#', 'num'), th('name', 'Protocol'), h('th', { text: 'Sector' }), th('tvl', 'TVL', 'num'), th('growth', '7d vs mkt', 'num'),
-        th('age', 'No token for', 'num'), th('multiple', 'Multiple', 'num'), th('rank', 'Implied value'), th('per1k', 'Per $1k*', 'num'), th('cost', 'Plan cost', 'num'))),
-      h('tbody', null, body.length ? body : h('tr', null, h('td', { colspan: '10', class: 'empty', text: 'No protocol matches these filters.' })))),
+      h('thead', null, h('tr', null, th('rank', '#', 'num'), th('name', 'Protocol · sector colour'), th('tvl', 'TVL', 'num'), th('growth', '7d vs mkt', 'num'),
+        th('age', 'No token for', 'num'), th('multiple', 'Multiple', 'num'), th('implied', 'Implied value'), th('per1k', 'Per $1k*', 'num'), th('cost', 'Plan cost', 'num'))),
+      h('tbody', null, body.length ? body : h('tr', null, h('td', { colspan: '9', class: 'empty', text: 'No protocol matches these filters.' })))),
       h('p', { class: 'foot' }, '* Per $1k: what $1,000 of deposits would earn if ' + R.model.user_share * 100 + '% of a token at its implied value went to depositors pro rata to TVL. An illustration of the model, not a forecast. Select a row for its working and farm plan.'));
   }
 
@@ -204,7 +203,35 @@
       step('× growth', r.growth_factor.toFixed(3), '7-day TVL ' + fmtPct(r.change_7d) + ' against the market\'s ' + fmtPct(R.market_change) + ' = ' + fmtPct(r.growth_rel) + (r.growth_factor === R.model.growth_cap || r.growth_factor === R.model.growth_floor ? ' (held at the bound)' : '')),
       step('× track record', r.track_factor.toFixed(3), r.age_days === null ? 'no listing date: the board median of ' + R.median_age + ' days is used' : 'listed ' + r.listed_at + ', ' + r.age_days + ' days with no token recorded (' + r.stage + ')'),
       h('div', { class: 'wresult' }, h('span', { text: '= implied value' }), h('b', { class: 'num', text: fmtUsd(r.implied_value_usd) }), h('span', { class: 'sub', text: 'rank ' + r.rank + ' of ' + R.counts.ranked + ' · the model’s claim, not a price' })),
+      rangeBar(r, sec),
+      sensitivity(r, cat, sec),
       comparables(r));
+  }
+
+  /** rangeBar: the implied value against the range the sector's quartile multiples give with the same factors. */
+  function rangeBar(r, sec) {
+    const lo = r.range_usd[0], hi = r.range_usd[1];
+    const top = Math.max(hi, r.implied_value_usd) * 1.08;
+    const at = (v) => (v / top * 100).toFixed(1) + '%';
+    return h('div', { class: 'range' },
+      h('div', { class: 'range-track' }, h('i', { class: 'range-band', style: 'left:' + at(lo) + ';width:' + ((hi - lo) / top * 100).toFixed(1) + '%' }), h('i', { class: 'range-pin', style: 'left:' + at(r.implied_value_usd) })),
+      h('div', { class: 'range-labels' }, h('span', { text: fmtUsd(lo) + ' at ' + fmtX(r.multiple * sec.spread_low) }), h('span', { text: 'quartile spread of ' + sec.label + ' comparables' }), h('span', { text: fmtUsd(hi) + ' at ' + fmtX(r.multiple * sec.spread_high) })));
+  }
+
+  /** sensitivity: the implied value with one input changed at a time, each from the same model functions. */
+  function sensitivity(r, cat, sec) {
+    const base = r.tvl_usd * r.multiple * r.growth_factor * r.track_factor;
+    const lines = [
+      ['Growth in line with the market', base / r.growth_factor],
+      ['Two full years with no token', base / r.track_factor * M.trackRecordFactor(R.model.track_days)],
+      [cat.n ? 'Category median alone, no shrinkage' : null, cat.n ? base / r.multiple * cat.own_multiple : 0],
+      ['Sector multiple, ' + fmtX(sec.multiple), base / r.multiple * sec.multiple],
+      ['Whole-market multiple, ' + fmtX(R.multiples.market), base / r.multiple * R.multiples.market],
+    ].filter((l) => l[0]);
+    return h('div', { class: 'sens' }, h('h3', { text: 'What moves this number' }), h('table', null, h('tbody', null, lines.map((l) => {
+      const d = l[1] / base - 1;
+      return h('tr', null, h('td', { text: l[0] }), h('td', { class: 'num', text: fmtUsd(l[1]) }), h('td', { class: 'num ' + (d >= 0 ? 'pos' : 'neg'), text: Math.abs(d) < 0.0005 ? '±0%' : fmtPct(d * 100) }));
+    }))));
   }
 
   /** comparables: the token-bearing protocols nearest this one, the same category first, then its sector. */
@@ -214,7 +241,7 @@
       .slice().sort((a, b) => (a.category === r.category ? 0 : 1) - (b.category === r.category ? 0 : 1) || Math.abs(Math.log(a.tvl_usd / r.tvl_usd)) - Math.abs(Math.log(b.tvl_usd / r.tvl_usd))).slice(0, 5);
     return h('div', { class: 'comps' }, h('h3', { text: 'Nearest comparables whose token trades' }),
       near.length ? h('table', null, h('tbody', null, near.map((c) => h('tr', null, h('td', { text: c.name }), h('td', { class: 'sub', text: c.category }),
-        h('td', { class: 'num', text: fmtUsd(c.tvl_usd) + ' TVL' }), h('td', { class: 'num', text: fmtUsd(c.mcap_usd) + ' cap' }), h('td', { class: 'num', text: fmtX(c.ratio) })))))
+        h('td', { class: 'num', text: fmtUsd(c.tvl_usd) + ' TVL' }), h('td', { class: 'num', text: fmtUsd(c.mcap_usd) + ' cap' }), h('td', { class: 'num', text: fmtX(c.ratio) + (Math.abs(Math.log(c.ratio) - c.log) > 1e-9 ? ' → ' + fmtX(Math.exp(c.log)) : '') })))))
         : h('p', { class: 'sub', text: 'None in this sector: the market multiple carries it.' }));
   }
 
@@ -233,6 +260,7 @@
       h('p', { class: 'sub', text: 'On ' + p.chain + ': ' + p.chain_note + '. Hold set by stage: ' + r.stage + ' protocols get ' + p.hold + ' days. Idle capital is the ' + R.model.idle_apr * 100 + '% a year the funds could earn elsewhere.' }),
       h('ol', { class: 'steps' }, p.steps.map((s) => h('li', null, h('p', { text: s.do }), h('div', { class: 'step-meta' },
         h('span', { class: 'cost', text: s.cost }), h('span', { class: 'time', text: M.span(s.min, s.days) }))))),
+      h('p', { class: 'risk' }, h('b', { text: 'Main risk · ' }), p.risk + '.'),
       h('p', { class: 'illus' }, 'Illustration: if ' + R.model.user_share * 100 + '% of a token at ' + fmtUsd(r.implied_value_usd) + ' went to depositors pro rata, ' + fmtUsd(p.capital) + ' would earn about ', h('b', { text: fmtUsd(illustrative) }), ' against ' + fmtUsd(p.total_usd + p.idle_usd) + ' of cost and idle capital. ' + r.name + ' records no token; nothing here says one will launch.'));
   }
 
